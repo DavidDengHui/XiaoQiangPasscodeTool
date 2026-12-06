@@ -1,0 +1,7 @@
+*.exe
+*.dmg
+*.zip
+*.app/
+__pycache__/
+*.user
+NUL
