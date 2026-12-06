@@ -2,6 +2,7 @@
 *.dmg
 *.zip
 *.app/
+.DS_Store
 __pycache__/
 *.user
 NUL
