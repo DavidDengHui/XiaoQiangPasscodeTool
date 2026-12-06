@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>中枢登录码</title>
+<style>
+:root{
+  --bg1:#eef0fa; --bg2:#e0e3f0;
+  --fg:#1c1e26; --sub:#8a8f9e; --hint:#a6abb8;
+  --btn-bg:#ffffff; --btn-fg:#3a3f4d; --btn-shadow:0 1px 4px rgba(60,70,110,.10);
+  --accent:#3478f6; --digit:#171a22;
+}
+html[data-theme="dark"]{
+  --bg1:#12141c; --bg2:#1a1e2a;
+  --fg:#e8eaf2; --sub:#8b91a3; --hint:#5d6373;
+  --btn-bg:#232838; --btn-fg:#c9cede; --btn-shadow:0 1px 4px rgba(0,0,0,.35);
+  --accent:#5b93ff; --digit:#f2f4fa;
+}
+@media (prefers-color-scheme: dark){
+  html:not([data-theme="light"]){
+    --bg1:#12141c; --bg2:#1a1e2a;
+    --fg:#e8eaf2; --sub:#8b91a3; --hint:#5d6373;
+    --btn-bg:#232838; --btn-fg:#c9cede; --btn-shadow:0 1px 4px rgba(0,0,0,.35);
+    --accent:#5b93ff; --digit:#f2f4fa;
+  }
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","MiSans","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  background:linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 100%);
+  color:var(--fg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100dvh;
+  padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  transition:background .3s,color .3s;
+}
+.theme-btn{
+  position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;
+  width:38px;height:38px;border:none;border-radius:50%;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+  font-size:17px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+main{width:100%;max-width:560px;text-align:center}
+h1{font-size:clamp(20px,5vw,26px);font-weight:700;letter-spacing:.02em}
+.sub{margin-top:10px;font-size:clamp(13px,3.5vw,15px);color:var(--sub)}
+.code{
+  margin:clamp(28px,7vh,56px) 0 clamp(20px,5vh,40px);
+  font-size:clamp(56px,17vw,116px);
+  font-weight:600;line-height:1.1;
+  letter-spacing:.06em;padding-left:.06em;
+  font-variant-numeric:tabular-nums;
+  color:var(--digit);
+  user-select:all;-webkit-user-select:all;
+  min-height:1.1em;
+}
+.code.loading{color:var(--hint);font-size:clamp(20px,5vw,26px);font-weight:400;letter-spacing:.1em;display:flex;align-items:center;justify-content:center}
+.code.error{color:#e05a4e;font-size:clamp(16px,4.2vw,20px);font-weight:400;letter-spacing:0;line-height:1.6}
+.actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{
+  border:none;border-radius:999px;cursor:pointer;
+  background:var(--btn-bg);color:var(--btn-fg);box-shadow:var(--btn-shadow);
+  font-size:15px;padding:12px 30px;min-width:118px;
+  transition:transform .1s,opacity .2s;
+}
+.btn:active{transform:scale(.96)}
+.btn[disabled]{opacity:.45;cursor:default}
+.geek{
+  display:inline-block;margin-top:clamp(22px,5vh,36px);
+  color:var(--accent);text-decoration:none;font-size:15px;
+}
+.geek:active{opacity:.6}
+footer{
+  margin-top:clamp(26px,6vh,48px);
+  font-size:12px;line-height:1.9;color:var(--hint);text-align:center;
+}
+.toast{
+  position:fixed;left:50%;bottom:calc(48px + env(safe-area-inset-bottom));
+  transform:translateX(-50%) translateY(20px);
+  background:var(--btn-fg);color:var(--bg1);
+  font-size:13px;padding:9px 20px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:all .25s;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:360px){ .btn{min-width:100px;padding:11px 22px} }
+</style>
+</head>
+<body>
+<button class="theme-btn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色"></button>
+<main>
+  <h1>米家自动化极客版</h1>
+  <p class="sub">6 位数字登录码</p>
+  <div class="code loading" id="code">获取中…</div>
+  <div class="actions">
+    <button class="btn" id="copyBtn" disabled>复制</button>
+    <button class="btn" id="refreshBtn">重新获取</button>
+  </div>
+  <a class="geek" id="geekLink" href="#" target="_blank" rel="noopener">前往极客页面 →</a>
+  <footer>每次获取都会生成新码，旧码同时作废<br>在极客页面提交前请勿重复获取</footer>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+var DEMO=false; /* 预览版由生成脚本置 true */
+var FORCE_THEME=null; /* 'light' | 'dark' | null(跟随系统/记忆) */
+var codeEl=document.getElementById('code'),
+    copyBtn=document.getElementById('copyBtn'),
+    refreshBtn=document.getElementById('refreshBtn'),
+    themeBtn=document.getElementById('themeBtn'),
+    toastEl=document.getElementById('toast'),
+    cur='';
+(function(){
+  var h=location.hostname,
+      lan=/^(\d{1,3}\.){3}\d{1,3}$/.test(h);
+  document.getElementById('geekLink').href='http://'+h+':'+(lan?'8086':'18086')+'/';
+})();
+
+/* ---- 主题 ---- */
+function sysDark(){return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches}
+function effTheme(){
+  var t=FORCE_THEME||localStorage.getItem('cg_theme');
+  if(t==='light'||t==='dark')return t;
+  return sysDark()?'dark':'light';
+}
+function applyTheme(){
+  var t=effTheme();
+  document.documentElement.setAttribute('data-theme',t);
+  themeBtn.textContent=t==='dark'?'☀':'☾';
+}
+themeBtn.onclick=function(){
+  localStorage.setItem('cg_theme',effTheme()==='dark'?'light':'dark');
+  FORCE_THEME=null;applyTheme();
+};
+if(window.matchMedia){
+  var mq=matchMedia('(prefers-color-scheme: dark)');
+  (mq.addEventListener?mq.addEventListener('change',h):mq.addListener(h));
+  function h(){if(!localStorage.getItem('cg_theme'))applyTheme()}
+}
+applyTheme();
+
+/* ---- 提示 ---- */
+var toastTimer;
+function toast(msg){
+  toastEl.textContent=msg;toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){toastEl.classList.remove('show')},1600);
+}
+
+/* ---- 取码 ---- */
+function setLoading(){
+  cur='';codeEl.className='code loading';codeEl.textContent='获取中…';
+  copyBtn.disabled=true;refreshBtn.disabled=true;
+}
+function showCode(c){
+  cur=c;codeEl.className='code';codeEl.textContent=c;
+  copyBtn.disabled=false;refreshBtn.disabled=false;
+}
+function showError(msg){
+  cur='';codeEl.className='code error';codeEl.textContent=msg;
+  copyBtn.disabled=true;refreshBtn.disabled=false;
+}
+function fetchCode(){
+  setLoading();
+  if(DEMO){setTimeout(function(){showCode('855111')},400);return}
+  fetch('cgi-bin/code',{cache:'no-store'})
+    .then(function(r){return r.json()})
+    .then(function(j){
+      if(j&&j.passcode){showCode(String(j.passcode))}
+      else{showError('取码失败：'+((j&&j.error)||'返回异常'))}
+    })
+    .catch(function(){showError('取码失败，请检查网络后重试')});
+}
+refreshBtn.onclick=fetchCode;
+
+/* ---- 复制（http 环境无 clipboard API 时回退） ---- */
+copyBtn.onclick=function(){
+  if(!cur)return;
+  function ok(){toast('已复制 '+cur)}
+  function fallback(){
+    var ta=document.createElement('textarea');
+    ta.value=cur;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand('copy');ok()}catch(e){toast('复制失败，请长按数字复制')}
+    document.body.removeChild(ta);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(cur).then(ok,fallback);
+  }else{fallback()}
+};
+fetchCode();
+</script>
+</body>
+</html>
