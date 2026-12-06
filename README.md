@@ -33,21 +33,41 @@
 
 > 程序未做代码签名，首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」。
 
+## 从源码编译（macOS）
+
+前置条件：macOS + Xcode Command Line Tools（自带 `swiftc`），目标 arm64。
+
+进入 `macos/` 目录执行：
+
+```
+./build_macos.sh
+```
+
+脚本完成 `swiftc` 编译、组装 `.app`、ad-hoc 签名并打包 dmg；详见 `macos/README.md`。
+
+> macOS 为 ad-hoc 签名未公证，被 Gatekeeper 拦时右键图标 → 打开即可。
+
 ## 目录结构
 
 ```
 XiaoQiangPasscodeTool/
 ├── README.md                  本说明
-└── windows/                   Windows 版源码与素材（C# WinForms，单文件）
-    ├── Program.cs            主程序（界面 + SSH/SCP + 部署逻辑）
-    ├── page.html             内嵌取码页素材（深浅色跟随系统、手机自适应）
-    ├── app.ico                程序图标
-    ├── app.manifest           程序清单
-    ├── build.bat              一键编译脚本（系统 csc.exe）
-    └── icon-preview.png      图标预览
+├── windows/                   Windows 版源码与素材（C# WinForms，单文件）
+│   ├── Program.cs            主程序（界面 + SSH/SCP + 部署逻辑）
+│   ├── page.html             内嵌取码页素材（深浅色跟随系统、手机自适应）
+│   ├── app.ico                程序图标
+│   ├── app.manifest           程序清单
+│   ├── build.bat             一键编译脚本（系统 csc.exe）
+│   └── icon-preview.png       图标预览
+└── macos/                     macOS 版源码与素材（Swift + AppKit）
+    ├── swift/main.swift      主程序（界面 + SSH/SCP + 扫描与部署逻辑）
+    ├── assets/page.html      内嵌取码页素材（与 Windows 版逐字节一致）
+    ├── assets/AppIcon.icns    应用图标
+    ├── build_macos.sh         一键打包脚本（.app + .dmg）
+    └── README.md             macOS 版说明
 ```
 
-macOS 版为预编译 arm64 包，随 Releases 提供。
+两个平台的成品包见 [Releases](../../releases)；源码均在本仓库对应平台目录下。
 
 ## 使用步骤
 
